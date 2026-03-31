@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRG分值汇率波动损益分析报告</title>
+    <style>
+        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+               background: #f5f5f5; color: #333; line-height: 1.6; }}
+        .container {{ max-width: 1200px; margin: 0 auto; padding: 20px; }}
+
+        /* 头部 */
+        .header {{ background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+                  color: white; padding: 30px; border-radius: 8px; margin-bottom: 20px; }}
+        .header h1 {{ font-size: 24px; margin-bottom: 10px; }}
+        .header .subtitle {{ opacity: 0.9; font-size: 14px; }}
+
+        /* 卡片 */
+        .card {{ background: white; border-radius: 8px; padding: 20px;
+                margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }}
+        .card h2 {{ font-size: 16px; color: #1890ff; margin-bottom: 15px;
+                   padding-bottom: 10px; border-bottom: 1px solid #e8e8e8; }}
+        .card h3 {{ font-size: 14px; color: #333; margin-bottom: 10px; margin-top: 15px; }}
+
+        /* 汇率卡片 */
+        .rate-cards {{ display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }}
+        .rate-card {{ flex: 1; min-width: 200px; padding: 15px; border-radius: 8px; text-align: center; }}
+        .rate-card.up {{ background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); border: 1px solid #b7eb8f; }}
+        .rate-card.down {{ background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); border: 1px solid #ffccc7; }}
+        .rate-card.neutral {{ background: #fafafa; border: 1px solid #d9d9d9; }}
+        .rate-card .year {{ font-size: 14px; color: #666; margin-bottom: 5px; }}
+        .rate-card .rate {{ font-size: 28px; font-weight: bold; color: #333; }}
+        .rate-card .arrow {{ font-size: 20px; margin-left: 5px; }}
+        .rate-card .change {{ font-size: 12px; color: #666; margin-top: 5px; }}
+
+        /* 表格 */
+        table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+        th {{ background: #fafafa; padding: 12px 8px; text-align: left;
+             border-bottom: 2px solid #e8e8e8; font-weight: 600; cursor: pointer; user-select: none; }}
+        th:hover {{ background: #e8e8e8; }}
+        th .sort-icon {{ margin-left: 5px; opacity: 0.4; }}
+        th.sorted .sort-icon {{ opacity: 1; }}
+        td {{ padding: 10px 8px; border-bottom: 1px solid #f0f0f0; }}
+        tr:hover {{ background: #f5f5f5; }}
+        tr:nth-child(even) {{ background: #fafafa; }}
+        tr:nth-child(even):hover {{ background: #f0f0f0; }}
+        tr.hidden {{ display: none; }}
+
+        /* 图表 */
+        .chart-container {{ text-align: center; margin: 20px 0; }}
+        .chart-container img {{ max-width: 100%; height: auto; border-radius: 8px; }}
+
+        /* 汇总指标 */
+        .summary-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                        gap: 15px; margin-bottom: 20px; }}
+        .summary-item {{ background: #fafafa; padding: 15px; border-radius: 8px; text-align: center; }}
+        .summary-item .label {{ font-size: 12px; color: #666; margin-bottom: 5px; }}
+        .summary-item .value {{ font-size: 24px; font-weight: bold; }}
+        .summary-item .value.positive {{ color: #52c41a; }}
+        .summary-item .value.negative {{ color: #ff4d4f; }}
+
+        /* 页脚 */
+        .footer {{ text-align: center; padding: 20px; color: #999; font-size: 12px; }}
+
+        /* 响应式 */
+        @media (max-width: 768px) {{
+            .container {{ padding: 10px; }}
+            table {{ font-size: 12px; }}
+            th, td {{ padding: 8px 4px; }}
+        }}
+
+        /* 表格筛选 */
+        .table-filter {{ margin-bottom: 15px; }}
+        .table-filter input {{ width: 100%; padding: 10px 15px; border: 1px solid #d9d9d9;
+                               border-radius: 6px; font-size: 14px; }}
+        .table-filter input:focus {{ outline: none; border-color: #1890ff;
+                                     box-shadow: 0 0 0 2px rgba(24,144,255,0.2); }}
+        .filter-info {{ margin-top: 8px; font-size: 12px; color: #666; }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>DRG分值汇率波动损益分析报告</h1>
+            <div class="subtitle">生成时间: {generated_time}</div>
+        </div>
+
+        <div class="rate-cards">
+            {year_cards}
+        </div>
+
+        <div class="summary-grid">
+            <div class="summary-item">
+                <div class="label">总收益变化（万元）</div>
+                <div class="value {total_change_class}">{total_change}</div>
+            </div>
+            <div class="summary-item">
+                <div class="label">量贡献（万元）</div>
+                <div class="value {volume_class}">{volume_contribution}</div>
+            </div>
+            <div class="summary-item">
+                <div class="label">价贡献（万元）</div>
+                <div class="value {price_class}">{price_contribution}</div>
+            </div>
+            <div class="summary-item">
+                <div class="label">分析年份范围</div>
+                <div class="value">{year_range}</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>汇率指数趋势</h2>
+            <div class="chart-container">
+                {exchange_rate_chart}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>P&L量价分解</h2>
+            <div class="chart-container">
+                {pnl_chart}
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>P&L明细表</h2>
+            {pnl_table}
+        </div>
+
+        <div class="card">
+            <h2>TOP贡献病组</h2>
+            <h3>正贡献TOP10</h3>
+            {top_gainers_table}
+            <h3 style="margin-top:20px;">负贡献TOP10</h3>
+            {top_losers_table}
+        </div>
+
+        <div class="card">
+            <h2>汇率敏感性分析</h2>
+            <p style="margin-bottom:15px;color:#666;font-size:13px;">假设未来汇率在±5%/±10%波动，对医院总收入的影响</p>
+            {sensitivity_table}
+        </div>
+
+        <div class="footer">
+            本报告由 DRG分值汇率波动损益表 自动生成
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {{
+        // P&L明细表排序和筛选
+        initSortableTable('pnl-table', 'pnl-filter-input', 'pnl-filter-info');
+        initSortableTable('top-gainers-table', 'gainers-filter-input', 'gainers-filter-info');
+        initSortableTable('top-losers-table', 'losers-filter-input', 'losers-filter-info');
+    }});
+
+    function initSortableTable(tableId, filterInputId, filterInfoId) {{
+        const table = document.getElementById(tableId);
+        if (!table) return;
+
+        const filterInput = document.getElementById(filterInputId);
+        const filterInfo = document.getElementById(filterInfoId);
+        const headers = table.querySelectorAll('th');
+        const rows = table.querySelectorAll('tbody tr');
+
+        let sortCol = -1;
+        let sortAsc = true;
+
+        headers.forEach((th, idx) => {{
+            th.addEventListener('click', () => {{
+                if (sortCol === idx) {{
+                    sortAsc = !sortAsc;
+                }} else {{
+                    sortAsc = true;
+                    sortCol = idx;
+                }}
+                sortTable(table, rows, idx, sortAsc);
+                updateSortIcons(headers, idx, sortAsc);
+            }});
+        }});
+
+        if (filterInput) {{
+            filterInput.addEventListener('input', () => {{
+                filterTable(table, rows, filterInput.value, filterInfo);
+            }});
+        }}
+    }}
+
+    function sortTable(table, rows, colIdx, asc) {{
+        const tbody = table.querySelector('tbody');
+        const sorted = Array.from(rows).sort((a, b) => {{
+            const aVal = a.cells[colIdx].textContent.trim();
+            const bVal = b.cells[colIdx].textContent.trim();
+            const aNum = parseFloat(aVal);
+            const bNum = parseFloat(bVal);
+            if (!isNaN(aNum) && !isNaN(bNum)) {{
+                return asc ? aNum - bNum : bNum - aNum;
+            }}
+            return asc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+        }});
+        sorted.forEach(row => tbody.appendChild(row));
+    }}
+
+    function updateSortIcons(headers, sortedIdx, asc) {{
+        headers.forEach((th, idx) => {{
+            th.classList.toggle('sorted', idx === sortedIdx);
+            const icon = th.querySelector('.sort-icon');
+            if (icon) {{
+                icon.textContent = idx === sortedIdx ? (asc ? '▲' : '▼') : '▲';
+            }}
+        }});
+    }}
+
+    function filterTable(table, rows, query, filterInfo) {{
+        const lower = query.toLowerCase();
+        let visible = 0;
+        rows.forEach(row => {{
+            const text = row.textContent.toLowerCase();
+            const show = text.includes(lower);
+            row.classList.toggle('hidden', !show);
+            if (show) visible++;
+        }});
+        if (filterInfo) {{
+            filterInfo.textContent = `显示 ${{visible}} / ${{rows.length}} 条`;
+        }}
+    }}
+    </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+[project]
+name = "drg-exchange-rate-analyzer"
+version = "0.1.0"
+description = "DRG分值汇率波动损益表 - 将DRG/DIP分值的年度单价变化比作分值汇率波动，帮助医院管理者理解年度清算结果中量贡献与价贡献的分离分析"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0.0",
+    "matplotlib>=3.7.0",
+    "openpyxl>=3.1.0",
+    "tabulate>=0.9.0",
+    "scipy>=1.10.0",
+]
+
+[project.scripts]
+drg-exchange-rate = "src.cli:main"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
